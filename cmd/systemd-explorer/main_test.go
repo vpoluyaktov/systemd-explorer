@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 
@@ -34,7 +35,8 @@ func TestRun(t *testing.T) {
 			shown := false
 			status := run(t.Context(), tt.args, &out, &out, func(_ context.Context, o ui.Options) error {
 				shown = true
-				if o.Demo != tt.demo || (o.Demo && o.Root) || o.Manager == nil || o.Journal == nil {
+				if o.Demo != tt.demo || (o.Demo && o.Root) || o.Manager == nil || o.Journal == nil ||
+					(o.Controller != nil) != (o.Demo || os.Geteuid() == 0) {
 					t.Errorf("options = %+v", o)
 				}
 				return tt.uiErr

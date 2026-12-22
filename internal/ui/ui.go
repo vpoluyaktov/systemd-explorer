@@ -20,12 +20,13 @@ import (
 
 // Options configures Run.
 type Options struct {
-	Manager   systemd.Manager
-	Journal   journal.Reader
-	Explainer explain.Explainer // nil: no AI menu item
-	Root      bool              // running as root: read-write
-	Demo      bool              // simulated data, shown as such
-	Version   string
+	Manager    systemd.Manager
+	Controller systemd.Controller // nil: read-only
+	Journal    journal.Reader
+	Explainer  explain.Explainer // nil: no AI menu item
+	Root       bool              // running as root: read-write
+	Demo       bool              // simulated data, shown as such
+	Version    string
 
 	refreshEvery time.Duration // 0: no periodic refresh
 	journalDelay time.Duration // waits out fast scrolling before reading logs

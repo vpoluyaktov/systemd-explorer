@@ -13,3 +13,9 @@ func sanitize(s string) string { return model.Clean(s) }
 func escapeHotkey(s string) string {
 	return strings.ReplaceAll(sanitize(s), "&", "&&")
 }
+
+// sanitizeKeepingIndent is sanitize for text whose leading blanks matter.
+func sanitizeKeepingIndent(s string) string {
+	trimmed := strings.TrimLeft(s, " \t")
+	return strings.Repeat(" ", len(s)-len(trimmed)) + sanitize(trimmed)
+}

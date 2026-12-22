@@ -51,12 +51,15 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, show func
 	opts := ui.Options{Version: version, Demo: *demo}
 	if *demo {
 		now := time.Now()
-		opts.Manager, opts.Journal = systemd.NewDemo(now), journal.NewDemo(now)
+		fake := systemd.NewDemo(now)
+		opts.Manager, opts.Controller, opts.Journal = fake, fake, journal.NewDemo(now)
 	} else {
 		bus := systemd.NewDBus()
 		defer bus.Close()
 		opts.Manager, opts.Journal = bus, journal.Journalctl{}
-		opts.Root = os.Geteuid() == 0
+		if opts.Root = os.Geteuid() == 0; opts.Root {
+			opts.Controller = bus // only root may change anything
+		}
 	}
 	if err := show(ctx, opts); err != nil {
 		return report(stderr, 1, "%v", err)

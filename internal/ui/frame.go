@@ -45,6 +45,8 @@ func color(s lineStyle) uint64 {
 		return on(0xFFFFFF)
 	case styleLogDebug:
 		return on(0x8899AA)
+	case styleDormant:
+		return on(0x808080)
 	}
 	return background
 }
@@ -70,15 +72,24 @@ func (r unitRow) GetCellText(col int) string {
 	return duration(r.now.Sub(r.unit.Since))
 }
 
-// GetCellAttr paints failed units red, brighter under the cursor.
+// dormant reports a unit that is not running or will not start at boot.
+func (r unitRow) dormant() bool {
+	return r.unit.Active == "inactive" || r.unit.Enabled == "disabled"
+}
+
+// GetCellAttr paints failed units red, brighter under the cursor, and dormant
+// ones gray. The cursor keeps its own colors on gray rows.
 func (r unitRow) GetCellAttr(_ int, attr uint64) uint64 {
+	cursor := attr == vtui.Palette[vtui.ColTableSelectedText]
 	switch {
-	case !r.unit.Failed():
-		return attr
-	case attr == vtui.Palette[vtui.ColTableSelectedText]:
+	case r.unit.Failed() && cursor:
 		return vtui.SetRGBBoth(0, 0xFFFF55, 0xDD0000)
+	case r.unit.Failed():
+		return color(styleError)
+	case r.dormant() && !cursor:
+		return color(styleDormant)
 	}
-	return color(styleError)
+	return attr
 }
 
 // mainFrame is the screen: unit list and details on top, journal below.
@@ -235,6 +246,9 @@ func (a *app) status() (string, lineStyle) {
 		}
 		parts = append(parts, fmt.Sprintf("%d failed", failed))
 	}
+	if a.busy != "" {
+		parts, style = append(parts, "WORKING: "+a.busy), styleWarning
+	}
 	if a.filter.Search != "" {
 		parts = append(parts, "search: "+a.filter.Search)
 	}
@@ -317,6 +331,8 @@ func (f *mainFrame) ProcessKey(e *vtinput.InputEvent) (handled bool) {
 		f.app.refresh()
 	case vtinput.VK_F6:
 		f.app.toggleDeps()
+	case vtinput.VK_F7:
+		f.app.openActions()
 	case vtinput.VK_F8:
 		f.app.chooseLevel()
 	case vtinput.VK_F9:
@@ -356,6 +372,10 @@ func (f *mainFrame) paneKey(e *vtinput.InputEvent) bool {
 			return true
 		}
 		return f.deps.ProcessKey(e)
+	}
+	if e.VirtualKeyCode == vtinput.VK_RETURN {
+		f.app.openActions()
+		return true
 	}
 	handled := f.table.ProcessKey(e)
 	f.app.syncSelection()
@@ -431,7 +451,7 @@ func (f *mainFrame) Valid(int) bool { return true }
 func (f *mainFrame) GetKeyLabels() *vtui.KeySet {
 	// Slots are width/12 cells, so at 80 columns a label has four.
 	return &vtui.KeySet{Normal: vtui.KeyBarLabels{
-		0: "Help", 1: "Scop", 2: "Find", 3: "Filt", 4: "Scan", 5: "Deps", 7: "Prio", 8: "Menu", 9: "Quit",
+		0: "Help", 1: "Scop", 2: "Find", 3: "Filt", 4: "Scan", 5: "Deps", 6: "Act", 7: "Prio", 8: "Menu", 9: "Quit",
 	}}
 }
 

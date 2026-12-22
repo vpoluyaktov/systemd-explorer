@@ -47,6 +47,8 @@ type app struct {
 	showDeps   bool
 	depsFor    string
 	ticks      int
+	busy       string            // the change in flight
+	drafts     map[string]string // unsaved override text by unit
 
 	logAll     bool // whole system instead of the selected unit
 	logLevel   int
@@ -59,7 +61,7 @@ type app struct {
 }
 
 func newApp(ctx context.Context, opts Options) *app {
-	return &app{ctx: ctx, opts: opts, logLevel: 6, states: map[string]model.Unit{}}
+	return &app{ctx: ctx, opts: opts, logLevel: 6, states: map[string]model.Unit{}, drafts: map[string]string{}}
 }
 
 func (a *app) start() {

@@ -12,10 +12,13 @@ import (
 	"github.com/vpoluyaktov/systemd-explorer/internal/model"
 )
 
+const unitMenu = "&Unit"
+
 var helpText = []string{
 	"systemd units, their logs and what depends on them.",
 	"",
 	"The list shows services first by default, and failed units of every type in red at the top.",
+	"Gray units are inactive, or disabled at boot.",
 	"",
 	"Keys:",
 	"  Up/Down      select a unit, or scroll",
@@ -26,6 +29,7 @@ var helpText = []string{
 	"  F4           filter by type and state",
 	"  F5           reload",
 	"  F6           details or dependencies",
+	"  F7, Enter    actions on the selected unit (root)",
 	"  F8           journal priority",
 	"  F9, Alt+key  menu",
 	"  F10, Ctrl+C  quit",
@@ -36,6 +40,12 @@ var helpText = []string{
 	"  !!           failed",
 	"  -            not active",
 	"  ^            shown in full elsewhere",
+	"",
+	"Changing units (root only):",
+	"  Every action first shows which other units it affects.",
+	"  Units for SSH and networking also ask you to type the name.",
+	"  Edit override writes a drop-in, never the unit file. It is",
+	"  validated and shown as a diff before saving.",
 	"",
 	"Without sudo the program is read-only, and the journal may hold only your own lines.",
 }
@@ -58,11 +68,23 @@ func (a *app) updateMenu() {
 			item("&Priority...", "F8", a.chooseLevel),
 		}},
 	}
+	unavailable := a.opts.Controller == nil || a.selected == "" || a.busy != ""
+	var actions []vtui.MenuItem
+	for _, l := range actionLabels {
+		action := l.action
+		i := item(l.label, "", func() { a.act(action) })
+		i.Disabled = unavailable
+		actions = append(actions, i)
+	}
+	edit := item("Edit &override...", "", a.editOverride)
+	edit.Disabled = unavailable
+	actions = append(actions, vtui.MenuItem{Separator: true}, edit)
 	if a.opts.Explainer != nil {
 		explainItem := item("&Why did it fail?", "", a.explain)
 		explainItem.Disabled = a.details.Unit.Name != a.selected || !a.details.Unit.Failed()
-		menus = append(menus, vtui.MenuBarItem{Label: "&Unit", SubItems: []vtui.MenuItem{explainItem}})
+		actions = append(actions, explainItem)
 	}
+	menus = append(menus, vtui.MenuBarItem{Label: unitMenu, SubItems: actions})
 	menus = append(menus, vtui.MenuBarItem{Label: "&Help", SubItems: []vtui.MenuItem{
 		item("&Keys", "F1", a.showHelp),
 		item("&Warnings", "", a.showWarnings),
@@ -72,7 +94,7 @@ func (a *app) updateMenu() {
 }
 
 func (a *app) showHelp() {
-	vtui.FrameManager.Push(vtui.NewHelpView(vtui.GlobalHelpEngine, "Contents"))
+	push(vtui.NewHelpView(vtui.GlobalHelpEngine, "Contents"))
 }
 
 // showText opens a dialog with scrollable, wrapped text and returns its pane.
@@ -88,11 +110,21 @@ func (a *app) showText(title string, doc document) *textPane {
 	closeButton.OnClick = a.safe(func() { dlg.SetExitCode(0) })
 	dlg.AddItem(pane)
 	dlg.AddItem(closeButton)
-	vtui.FrameManager.Push(dlg)
+	push(dlg)
 	return pane
 }
 
-func dialogColor(lineStyle) uint64 { return vtui.Palette[vtui.ColDialogText] }
+func dialogColor(s lineStyle) uint64 {
+	base := vtui.Palette[vtui.ColDialogText]
+	on := func(rgb uint32) uint64 { return vtui.SetRGBBoth(0, rgb, vtui.GetRGBBack(base)) }
+	switch s {
+	case styleOK:
+		return on(0x006000)
+	case styleLogError, styleError:
+		return on(0xAA0000)
+	}
+	return base
+}
 
 func (a *app) showWarnings() {
 	var d document
@@ -124,6 +156,14 @@ func (a *app) showAbout() {
 
 func (a *app) message(title, text string) {
 	vtui.ShowMessage(" "+title+" ", escapeHotkey(text), []string{"&Ok"})
+	vtui.FrameManager.Redraw()
+}
+
+// push opens a frame and asks for a redraw: vtui does not draw one that is
+// opened from outside input handling or a task until something else happens.
+func push(f vtui.Frame) {
+	vtui.FrameManager.Push(f)
+	vtui.FrameManager.Redraw()
 }
 
 func (a *app) search() {
@@ -131,6 +171,7 @@ func (a *app) search() {
 		defer a.guard()
 		a.setSearch(strings.TrimSpace(text))
 	})
+	vtui.FrameManager.Redraw()
 }
 
 func (a *app) setSearch(text string) {
@@ -170,7 +211,7 @@ func (a *app) choose(title string, width, columns int, labels []string, groups [
 	cancel.OnClick = a.safe(func() { dlg.SetExitCode(-1) })
 	dlg.AddItem(ok)
 	dlg.AddItem(cancel)
-	vtui.FrameManager.Push(dlg)
+	push(dlg)
 }
 
 func (a *app) chooseFilter() {

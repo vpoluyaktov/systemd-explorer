@@ -21,6 +21,7 @@ const (
 	styleLogWarning
 	styleLogNotice
 	styleLogDebug
+	styleDormant
 )
 
 // line is one logical line of a text pane, wrapped at draw time.

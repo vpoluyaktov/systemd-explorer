@@ -24,7 +24,8 @@ func (fakeExplainer) Explain(_ context.Context, f explain.Facts) (string, error)
 
 func demo() Options {
 	now := time.Now()
-	return Options{Manager: systemd.NewDemo(now), Journal: journal.NewDemo(now), Demo: true, Version: "test"}
+	fake := systemd.NewDemo(now)
+	return Options{Manager: fake, Controller: fake, Journal: journal.NewDemo(now), Demo: true, Version: "test"}
 }
 
 type harness struct {
