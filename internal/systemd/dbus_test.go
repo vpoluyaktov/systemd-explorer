@@ -26,6 +26,7 @@ type fakeConn struct {
 	connected bool
 	closed    int
 
+	manager     map[string]string
 	calls       []string
 	jobResult   string // sent on the job channel; "" leaves the job pending
 	jobErr      error
@@ -93,6 +94,14 @@ func (c *fakeConn) DisableUnitFilesContext(_ context.Context, f []string, _ bool
 func (c *fakeConn) ReloadContext(context.Context) error {
 	c.calls = append(c.calls, "daemon-reload")
 	return c.reloadErr
+}
+
+func (c *fakeConn) GetManagerPropertyContext(_ context.Context, name string) (string, error) {
+	v, ok := c.manager[name]
+	if !ok {
+		return "", errors.New("no such property")
+	}
+	return v, nil
 }
 
 func (c *fakeConn) Connected() bool { return c.connected }

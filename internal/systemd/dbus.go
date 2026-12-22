@@ -28,6 +28,7 @@ type conn interface {
 	EnableUnitFilesContext(ctx context.Context, files []string, runtime, force bool) (bool, []dbus.EnableUnitFileChange, error)
 	DisableUnitFilesContext(ctx context.Context, files []string, runtime bool) ([]dbus.DisableUnitFileChange, error)
 	ReloadContext(ctx context.Context) error
+	GetManagerPropertyContext(ctx context.Context, name string) (string, error)
 	Connected() bool
 	Close()
 }

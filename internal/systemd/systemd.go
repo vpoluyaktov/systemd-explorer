@@ -15,6 +15,9 @@ type Manager interface {
 	Units(ctx context.Context) (units []model.Unit, warnings []string, err error)
 	Details(ctx context.Context, name string) (model.Details, error)
 	Dependencies(ctx context.Context, name string) (model.Dependencies, error)
+	// Timers lists loaded timers with the outcome of their latest run.
+	Timers(ctx context.Context) (timers []model.Timer, warnings []string, err error)
+	Boot(ctx context.Context) (model.Boot, error)
 }
 
 // Controller changes units. It is handed to the UI only when changes are

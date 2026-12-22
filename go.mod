@@ -10,8 +10,10 @@ replace github.com/gogpu/gogpu => github.com/unxed/gogpu v0.53.1-drag.1-altgr.1
 
 require (
 	github.com/coreos/go-systemd/v22 v22.8.0
+	github.com/godbus/dbus/v5 v5.1.0
 	github.com/unxed/vtinput v0.1.12
 	github.com/unxed/vtui v0.1.447
+	golang.org/x/sys v0.47.0
 	golang.org/x/term v0.40.0
 )
 
@@ -23,7 +25,6 @@ require (
 	github.com/fogleman/gg v1.3.0 // indirect
 	github.com/go-webgpu/goffi v0.6.3 // indirect
 	github.com/go-webgpu/webgpu v0.5.5 // indirect
-	github.com/godbus/dbus/v5 v5.1.0 // indirect
 	github.com/gogpu/gg v0.52.5 // indirect
 	github.com/gogpu/gogpu v0.53.0 // indirect
 	github.com/gogpu/gpucontext v0.28.0 // indirect
@@ -53,6 +54,5 @@ require (
 	golang.org/x/image v0.45.0 // indirect
 	golang.org/x/mobile v0.0.0-20230301163155-e0f57694e12c // indirect
 	golang.org/x/sync v0.22.0 // indirect
-	golang.org/x/sys v0.47.0 // indirect
 	golang.org/x/text v0.41.0 // indirect
 )

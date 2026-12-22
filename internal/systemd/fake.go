@@ -13,12 +13,14 @@ import (
 
 // Fake is an in-memory Manager for tests and --demo.
 type Fake struct {
-	UnitList []model.Unit
-	Detail   map[string]model.Details // optional per unit
-	Deps     map[string]model.Dependencies
-	Warnings []string
-	Err      error // returned by every call when set
-	DoErr    error // returned by changes when set
+	UnitList  []model.Unit
+	Detail    map[string]model.Details // optional per unit
+	Deps      map[string]model.Dependencies
+	Warnings  []string
+	TimerList []model.Timer
+	BootData  model.Boot
+	Err       error // returned by every call when set
+	DoErr     error // returned by changes when set
 
 	mu        sync.Mutex
 	overrides map[string]string
@@ -71,6 +73,24 @@ func (f *Fake) Dependencies(_ context.Context, name string) (model.Dependencies,
 		return model.Dependencies{}, err
 	}
 	return f.Deps[name], nil
+}
+
+// Timers implements Manager.
+func (f *Fake) Timers(context.Context) ([]model.Timer, []string, error) {
+	if f.Err != nil {
+		return nil, nil, f.Err
+	}
+	return slices.Clone(f.TimerList), nil, nil
+}
+
+// Boot implements Manager.
+func (f *Fake) Boot(context.Context) (model.Boot, error) {
+	if f.Err != nil {
+		return model.Boot{}, f.Err
+	}
+	b := f.BootData
+	b.Units = slices.Clone(b.Units)
+	return b, nil
 }
 
 // Calls lists the changes made, such as "stop ssh.service".
@@ -177,6 +197,8 @@ func NewDemo(now time.Time) *Fake {
 	add("systemd-networkd.service", "Network Configuration", "active", "running", "enabled", 12*day)
 	add("bluetooth.service", "Bluetooth service", "inactive", "dead", "disabled", 0)
 	add("apport.service", "Crash report service", "inactive", "dead", "masked", 0)
+	add("fstrim.service", "Discard unused filesystem blocks", "inactive", "dead", "static", 0)
+	add("man-db.service", "Daily man-db regeneration", "inactive", "dead", "static", 0)
 	add("backup.timer", "Run the nightly backup", "active", "waiting", "enabled", 12*day)
 	add("docker.socket", "Docker Socket for the API", "active", "listening", "enabled", 12*day)
 	add("network.target", "Network", "active", "active", "static", 12*day)
@@ -193,6 +215,21 @@ func NewDemo(now time.Time) *Fake {
 		{PID: 814, PPID: 812, Command: "nginx: worker process", Depth: 1},
 	}
 	f.Detail["nginx.service"] = nginx
+
+	f.TimerList = []model.Timer{
+		{Name: "backup.timer", Activates: "backup.service", Active: true, Last: now.Add(-4 * time.Hour), Next: now.Add(20 * time.Hour), Result: "exit-code", ExitCode: 32},
+		{Name: "certbot-renew.timer", Activates: "certbot-renew.service", Active: true, Last: now.Add(-time.Hour), Next: now.Add(11 * time.Hour), Result: "exit-code", ExitCode: 1},
+		{Name: "fstrim.timer", Activates: "fstrim.service", Active: true, Last: now.Add(-36 * time.Hour), Next: now.Add(5 * 24 * time.Hour), Result: "success"},
+		{Name: "man-db.timer", Activates: "man-db.service", Active: true, Next: now.Add(3 * time.Hour)},
+	}
+	f.BootData = model.Boot{Finished: true, Kernel: 2100 * time.Millisecond, Userspace: 21 * time.Second, Later: 1, Units: []model.BootUnit{
+		{Name: "docker.service", Took: 9400 * time.Millisecond, Began: 6 * time.Second},
+		{Name: "postgresql.service", Took: 4200 * time.Millisecond, Began: 7 * time.Second},
+		{Name: "systemd-networkd.service", Took: 1800 * time.Millisecond, Began: 2 * time.Second},
+		{Name: "nginx.service", Took: 600 * time.Millisecond, Began: 9 * time.Second},
+		{Name: "ssh.service", Took: 140 * time.Millisecond, Began: 8 * time.Second},
+		{Name: "cron.service", Took: 12 * time.Millisecond, Began: 8 * time.Second},
+	}}
 
 	link := func(from, kind, to, reverse string) {
 		d := f.Deps[from]
