@@ -17,7 +17,7 @@ func managed(t *testing.T, unit string) (*harness, *systemd.Fake) {
 	t.Helper()
 	opts := demo()
 	h := start(t, 100, 30, opts)
-	h.see("Units (10 of 15)")
+	h.see("Units (12 of 17)")
 	h.a.jump(unit)
 	h.see("Journal: " + unit)
 	fake, _ := opts.Manager.(*systemd.Fake)
@@ -99,7 +99,7 @@ func TestReadOnly(t *testing.T) {
 	opts := demo()
 	opts.Controller, opts.Demo = nil, false
 	h := start(t, 100, 30, opts)
-	h.see("Units (10 of 15)", "READ-ONLY")
+	h.see("Units (12 of 17)", "READ-ONLY")
 	for _, try := range []func(){
 		func() { h.key(vtinput.VK_F7) },
 		func() { h.a.act(model.Stop) },

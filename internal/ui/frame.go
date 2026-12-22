@@ -249,6 +249,9 @@ func (a *app) status() (string, lineStyle) {
 	if a.busy != "" {
 		parts, style = append(parts, "WORKING: "+a.busy), styleWarning
 	}
+	if a.reading != "" {
+		parts = append(parts, "Reading "+a.reading+"...")
+	}
 	if a.filter.Search != "" {
 		parts = append(parts, "search: "+a.filter.Search)
 	}
@@ -348,8 +351,15 @@ func (f *mainFrame) ProcessKey(e *vtinput.InputEvent) (handled bool) {
 	case vtinput.VK_ESCAPE:
 		f.app.setSearch("")
 	default:
-		if e.Char == '/' {
+		switch e.Char {
+		case '/':
 			f.app.search()
+			return true
+		case 't':
+			f.app.showTimers()
+			return true
+		case 'b':
+			f.app.showBoot()
 			return true
 		}
 		return f.paneKey(e)

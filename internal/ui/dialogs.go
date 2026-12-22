@@ -31,6 +31,8 @@ var helpText = []string{
 	"  F6           details or dependencies",
 	"  F7, Enter    actions on the selected unit (root)",
 	"  F8           journal priority",
+	"  t            timers: last run, next run, result",
+	"  b            boot analysis: the slowest units",
 	"  F9, Alt+key  menu",
 	"  F10, Ctrl+C  quit",
 	"",
@@ -62,6 +64,9 @@ func (a *app) updateMenu() {
 			item("&Reload", "F5", a.refresh),
 			item("&Details or dependencies", "F6", a.toggleDeps),
 			item("&Next pane", "Tab", a.frame.switchPane),
+			{Separator: true},
+			item("&Timers...", "t", a.showTimers),
+			item("&Boot analysis...", "b", a.showBoot),
 		}},
 		{Label: "&Journal", SubItems: []vtui.MenuItem{
 			item("Selected unit or &all", "F2", a.toggleScope),

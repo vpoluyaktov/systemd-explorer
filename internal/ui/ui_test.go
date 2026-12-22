@@ -118,7 +118,7 @@ func (h *harness) click(x, y int) {
 
 func TestListDetailsAndJournal(t *testing.T) {
 	h := start(t, 100, 30, demo())
-	h.see("DEMO: READ-WRITE", "2 failed", "Units (10 of 15)", "State: failed", "mount.nfs: Connection timed out")
+	h.see("DEMO: READ-WRITE", "2 failed", "Units (12 of 17)", "State: failed", "mount.nfs: Connection timed out")
 	if h.a.selected != "backup.service" || h.a.shown[1].Name != "certbot-renew.service" {
 		t.Fatalf("failed units must come first: %v", h.a.shown)
 	}
@@ -134,11 +134,11 @@ func TestListDetailsAndJournal(t *testing.T) {
 
 func TestSearchAndFilter(t *testing.T) {
 	h := start(t, 100, 30, demo())
-	h.see("Units (10 of 15)")
+	h.see("Units (12 of 17)")
 	h.a.setSearch("docker")
-	h.see("Units (1 of 15)", "search: docker")
+	h.see("Units (1 of 17)", "search: docker")
 	h.key(vtinput.VK_ESCAPE)
-	h.see("Units (10 of 15)")
+	h.see("Units (12 of 17)")
 	h.press(0, '/')
 	h.see("Name or description:")
 	h.press(0, '#')
@@ -151,12 +151,12 @@ func TestSearchAndFilter(t *testing.T) {
 	h.press(vtinput.VK_ESCAPE, 0)
 	h.a.filter = model.Filter{Type: "timer"}
 	h.a.applyFilter()
-	h.see("backup.timer", "type: timer", "Units (1 of 15)")
+	h.see("backup.timer", "type: timer", "Units (1 of 17)")
 }
 
 func TestDependenciesAndJump(t *testing.T) {
 	h := start(t, 100, 30, demo())
-	h.see("Units (10 of 15)")
+	h.see("Units (12 of 17)")
 	h.a.jump("docker.service")
 	h.key(vtinput.VK_F6)
 	h.see("Details [Dependencies]", "Needs", "docker.socket (requires)", "network.target (wants)", "Needed by: nothing")
@@ -238,5 +238,5 @@ func TestPeriodicRefresh(t *testing.T) {
 	opts.refreshEvery = 20 * time.Millisecond
 	h := start(t, 100, 30, opts)
 	h.a.filter.Search = "nginx"
-	h.see("Units (1 of 15)", "%, ")
+	h.see("Units (1 of 17)", "%, ")
 }

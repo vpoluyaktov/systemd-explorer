@@ -48,6 +48,7 @@ type app struct {
 	depsFor    string
 	ticks      int
 	busy       string            // the change in flight
+	reading    string            // the report being read
 	drafts     map[string]string // unsaved override text by unit
 
 	logAll     bool // whole system instead of the selected unit
@@ -215,7 +216,7 @@ func (a *app) jump(name string) {
 	}
 	if index() < 0 {
 		if _, ok := a.states[name]; !ok {
-			a.message("Dependencies", name+" is not loaded or installed.")
+			a.message("Not found", name+" is not loaded or installed.")
 			return
 		}
 		a.filter = model.Filter{Type: model.TypeAll}
