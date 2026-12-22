@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/vpoluyaktov/systemd-explorer/internal/model"
@@ -16,6 +18,11 @@ type Fake struct {
 	Deps     map[string]model.Dependencies
 	Warnings []string
 	Err      error // returned by every call when set
+	DoErr    error // returned by changes when set
+
+	mu        sync.Mutex
+	overrides map[string]string
+	calls     []string
 }
 
 // Units implements Manager.
@@ -23,6 +30,8 @@ func (f *Fake) Units(context.Context) ([]model.Unit, []string, error) {
 	if f.Err != nil {
 		return nil, nil, f.Err
 	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	return slices.Clone(f.UnitList), slices.Clone(f.Warnings), nil
 }
 
@@ -30,6 +39,8 @@ func (f *Fake) unit(name string) (model.Unit, error) {
 	if f.Err != nil {
 		return model.Unit{}, f.Err
 	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	for _, u := range f.UnitList {
 		if u.Name == name {
 			return u, nil
@@ -60,6 +71,84 @@ func (f *Fake) Dependencies(_ context.Context, name string) (model.Dependencies,
 		return model.Dependencies{}, err
 	}
 	return f.Deps[name], nil
+}
+
+// Calls lists the changes made, such as "stop ssh.service".
+func (f *Fake) Calls() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.calls)
+}
+
+// Do implements Controller by changing the states in memory.
+func (f *Fake) Do(_ context.Context, action model.Action, name string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.DoErr != nil {
+		return "", f.DoErr
+	}
+	i := slices.IndexFunc(f.UnitList, func(u model.Unit) bool { return u.Name == name })
+	if i < 0 {
+		return "", fmt.Errorf("unit %s not found", name)
+	}
+	f.calls = append(f.calls, string(action)+" "+name)
+	u := &f.UnitList[i]
+	switch action {
+	case model.Start, model.Restart:
+		u.Active, u.Sub, u.Since = "active", "running", time.Now()
+	case model.Stop:
+		u.Active, u.Sub, u.Since = "inactive", "dead", time.Time{}
+	case model.Enable:
+		u.Enabled = "enabled"
+	case model.Disable:
+		u.Enabled = "disabled"
+	}
+	return fmt.Sprintf("%s %s: done.", action, name), nil
+}
+
+// Override implements Controller.
+func (f *Fake) Override(_ context.Context, name string) (model.Override, error) {
+	if _, err := f.unit(name); err != nil {
+		return model.Override{}, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	content, exists := f.overrides[name]
+	return model.Override{
+		Unit: name, Path: "/etc/systemd/system/" + name + ".d/override.conf",
+		Content: content, Exists: exists, UnitFile: "/usr/lib/systemd/system/" + name,
+		Original: "[Unit]\nDescription=Made-up unit file of " + name + "\n\n[Service]\nExecStart=/usr/bin/true\n",
+	}, nil
+}
+
+// Verify implements Controller. Keys starting with Bogus stand for mistakes.
+func (f *Fake) Verify(_ context.Context, _ model.Override, content string) (model.Check, error) {
+	if problems := CheckSyntax(content); len(problems) > 0 {
+		return model.Check{Problems: problems, Fatal: true}, nil
+	}
+	if strings.Contains(content, "\nBogus") {
+		return model.Check{Problems: []string{"Unknown key name 'Bogus', ignoring."}}, nil
+	}
+	return model.Check{}, nil
+}
+
+// SaveOverride implements Controller.
+func (f *Fake) SaveOverride(_ context.Context, current model.Override, content string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.DoErr != nil {
+		return f.DoErr
+	}
+	f.calls = append(f.calls, "override "+current.Unit)
+	if f.overrides == nil {
+		f.overrides = map[string]string{}
+	}
+	if content = Normalize(content); Effective(content) {
+		f.overrides[current.Unit] = content
+	} else {
+		delete(f.overrides, current.Unit)
+	}
+	return nil
 }
 
 // NewDemo returns a small made-up server with two failed units.

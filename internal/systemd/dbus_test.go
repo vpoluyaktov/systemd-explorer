@@ -25,6 +25,13 @@ type fakeConn struct {
 	props     map[string]map[string]any
 	connected bool
 	closed    int
+
+	calls       []string
+	jobResult   string // sent on the job channel; "" leaves the job pending
+	jobErr      error
+	reloadErr   error
+	installable bool
+	changes     int
 }
 
 func (c *fakeConn) ListUnitsContext(context.Context) ([]dbus.UnitStatus, error) { return c.units, nil }
@@ -47,6 +54,45 @@ func (c *fakeConn) GetAllPropertiesContext(_ context.Context, unit string) (map[
 		return nil, errors.New("no such unit")
 	}
 	return p, nil
+}
+
+func (c *fakeConn) job(verb, name string, ch chan<- string) (int, error) {
+	c.calls = append(c.calls, verb+" "+name)
+	if c.jobResult != "" {
+		ch <- c.jobResult
+	}
+	return 1, c.jobErr
+}
+
+func (c *fakeConn) StartUnitContext(_ context.Context, n, _ string, ch chan<- string) (int, error) {
+	return c.job("start", n, ch)
+}
+
+func (c *fakeConn) StopUnitContext(_ context.Context, n, _ string, ch chan<- string) (int, error) {
+	return c.job("stop", n, ch)
+}
+
+func (c *fakeConn) RestartUnitContext(_ context.Context, n, _ string, ch chan<- string) (int, error) {
+	return c.job("restart", n, ch)
+}
+
+func (c *fakeConn) ReloadUnitContext(_ context.Context, n, _ string, ch chan<- string) (int, error) {
+	return c.job("reload", n, ch)
+}
+
+func (c *fakeConn) EnableUnitFilesContext(_ context.Context, f []string, _, _ bool) (bool, []dbus.EnableUnitFileChange, error) {
+	c.calls = append(c.calls, "enable "+f[0])
+	return c.installable, make([]dbus.EnableUnitFileChange, c.changes), c.jobErr
+}
+
+func (c *fakeConn) DisableUnitFilesContext(_ context.Context, f []string, _ bool) ([]dbus.DisableUnitFileChange, error) {
+	c.calls = append(c.calls, "disable "+f[0])
+	return make([]dbus.DisableUnitFileChange, c.changes), c.jobErr
+}
+
+func (c *fakeConn) ReloadContext(context.Context) error {
+	c.calls = append(c.calls, "daemon-reload")
+	return c.reloadErr
 }
 
 func (c *fakeConn) Connected() bool { return c.connected }

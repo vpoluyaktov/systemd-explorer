@@ -62,6 +62,10 @@ type Relation struct {
 type Dependencies struct {
 	Needs    []Relation
 	NeededBy []Relation
+
+	Conflicts   []string // stopped when this unit starts, and the reverse
+	ReloadsTo   []string // reloaded together with this unit
+	TriggeredBy []string // sockets, timers and paths that can start it
 }
 
 // Entry is one journal line.

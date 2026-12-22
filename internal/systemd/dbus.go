@@ -21,16 +21,26 @@ type conn interface {
 	ListUnitFilesContext(ctx context.Context) ([]dbus.UnitFile, error)
 	GetUnitPropertyContext(ctx context.Context, unit, property string) (*dbus.Property, error)
 	GetAllPropertiesContext(ctx context.Context, unit string) (map[string]any, error)
+	StartUnitContext(ctx context.Context, name, mode string, ch chan<- string) (int, error)
+	StopUnitContext(ctx context.Context, name, mode string, ch chan<- string) (int, error)
+	RestartUnitContext(ctx context.Context, name, mode string, ch chan<- string) (int, error)
+	ReloadUnitContext(ctx context.Context, name, mode string, ch chan<- string) (int, error)
+	EnableUnitFilesContext(ctx context.Context, files []string, runtime, force bool) (bool, []dbus.EnableUnitFileChange, error)
+	DisableUnitFilesContext(ctx context.Context, files []string, runtime bool) ([]dbus.DisableUnitFileChange, error)
+	ReloadContext(ctx context.Context) error
 	Connected() bool
 	Close()
 }
 
-// DBus reads the system service manager over D-Bus.
+// DBus reaches the system service manager over D-Bus.
 type DBus struct {
 	mu    sync.Mutex
 	conn  conn
 	dial  func(context.Context) (conn, error)
 	procs procReader
+
+	unitDir string // where overrides are written
+	analyze string // the systemd-analyze command
 }
 
 // NewDBus returns a Manager for the running system. It connects on first use.
@@ -44,7 +54,9 @@ func NewDBus() *DBus {
 			}
 			return c, nil
 		},
-		procs: procReader{cgroup: "/sys/fs/cgroup", proc: "/proc"},
+		procs:   procReader{cgroup: "/sys/fs/cgroup", proc: "/proc"},
+		unitDir: "/etc/systemd/system",
+		analyze: "systemd-analyze",
 	}
 }
 
@@ -248,7 +260,12 @@ func parseDependencies(p map[string]any) model.Dependencies {
 		}
 		return out
 	}
-	return model.Dependencies{Needs: collect(needsKeys), NeededBy: collect(neededByKeys)}
+	return model.Dependencies{
+		Needs: collect(needsKeys), NeededBy: collect(neededByKeys),
+		Conflicts:   slices.Concat(list(p["Conflicts"]), list(p["ConflictedBy"])),
+		ReloadsTo:   list(p["PropagatesReloadTo"]),
+		TriggeredBy: list(p["TriggeredBy"]),
+	}
 }
 
 func text(v any) string {
