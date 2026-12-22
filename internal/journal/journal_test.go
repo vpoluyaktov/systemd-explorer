@@ -49,11 +49,14 @@ func TestArguments(t *testing.T) {
 	}
 }
 
-// script stands in for journalctl.
-func script(t *testing.T, body string) Journalctl {
+const hint = "Hint: You are currently not seeing messages from other users and the system."
+
+// script stands in for journalctl. Like the real one it prints the access hint
+// only without JSON output; probe is what it does then.
+func script(t *testing.T, probe, body string) Journalctl {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "journalctl")
-	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+body), 0o700); err != nil { //nolint:gosec // executable test script
+	if err := os.WriteFile(path, []byte("#!/bin/sh\ncase \"$*\" in *--output=json*) ;; *) "+probe+"; exit ;; esac\n"+body), 0o700); err != nil { //nolint:gosec // executable test script
 		t.Fatal(err)
 	}
 	return Journalctl{Path: path}
@@ -82,8 +85,7 @@ func collect(t *testing.T, ch <-chan Batch) (entries []model.Entry, notices []st
 }
 
 func TestFollow(t *testing.T) {
-	j := script(t, `echo "Hint: You are currently not seeing messages from other users and the system." >&2
-echo '{"MESSAGE":"one"}'
+	j := script(t, "echo '"+hint+"' >&2", `echo '{"MESSAGE":"one"}'
 echo 'broken'
 echo '{"MESSAGE":"two"}'
 exit 0
@@ -105,7 +107,8 @@ exit 0
 }
 
 func TestFollowFailure(t *testing.T) {
-	ch, err := script(t, "echo 'No journal files were opened due to insufficient permissions.' >&2\nexit 1\n").Follow(t.Context(), Query{})
+	refuse := "echo 'No journal files were opened due to insufficient permissions.' >&2"
+	ch, err := script(t, refuse, refuse+"\nexit 1\n").Follow(t.Context(), Query{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +123,7 @@ func TestFollowFailure(t *testing.T) {
 
 func TestFollowCancel(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
-	ch, err := script(t, "echo '{\"MESSAGE\":\"one\"}'\nexec sleep 60\n").Follow(ctx, Query{})
+	ch, err := script(t, "true", "echo '{\"MESSAGE\":\"one\"}'\nexec sleep 60\n").Follow(ctx, Query{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,6 +133,26 @@ func TestFollowCancel(t *testing.T) {
 	cancel()
 	if _, _, errs := collect(t, ch); len(errs) != 0 {
 		t.Errorf("cancelling is not an error: %v", errs)
+	}
+}
+
+func TestRestricted(t *testing.T) {
+	tests := []struct {
+		name, probe string
+		limited     bool
+		fails       bool
+	}{
+		{name: "full access", probe: "true"},
+		{name: "own lines only", probe: "echo '" + hint + "' >&2", limited: true},
+		{name: "probe fails", probe: "exit 3", fails: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			limited, err := restricted(t.Context(), script(t, tt.probe, "").Path)
+			if limited != tt.limited || (err != nil) != tt.fails {
+				t.Errorf("limited %v, err %v", limited, err)
+			}
+		})
 	}
 }
 

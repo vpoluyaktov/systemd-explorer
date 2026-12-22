@@ -55,6 +55,7 @@ as a manual change. With no Explainer there is no menu item.
 | Processes | `cgroup.procs` under `/sys/fs/cgroup`, then `/proc/<pid>` |
 | Dependencies | `Requires`, `Wants`, ... and their reverses |
 | Journal | `journalctl --follow`, restarted when the unit or priority changes |
+| Journal access | `journalctl --lines=0`: JSON output prints no access hint |
 
 Process trees assume the unified cgroup hierarchy (cgroup v2).
 

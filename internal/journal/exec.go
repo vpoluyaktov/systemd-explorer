@@ -49,10 +49,7 @@ func (j Journalctl) Follow(ctx context.Context, q Query) (<-chan Batch, error) {
 	if path == "" {
 		path = "journalctl"
 	}
-	cmd := exec.CommandContext(ctx, path, arguments(q)...) //nolint:gosec // fixed flags, unit passed as one argument
-	// The access hint is recognised by its English text.
-	cmd.Env = append(os.Environ(), "LC_ALL=C.UTF-8")
-	cmd.WaitDelay = time.Second
+	cmd := command(ctx, path, arguments(q)...)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, fmt.Errorf("journalctl: %w", err)
@@ -74,24 +71,28 @@ func (j Journalctl) Follow(ctx context.Context, q Query) (<-chan Batch, error) {
 	}
 
 	var errText strings.Builder
-	var warnings sync.WaitGroup
-	warnings.Add(1)
+	var side sync.WaitGroup
+	side.Add(2)
 	go func() {
-		defer warnings.Done()
-		noticed := false
-		s := bufio.NewScanner(stderr)
-		for s.Scan() {
-			line := s.Text()
+		defer side.Done()
+		lines := bufio.NewScanner(stderr)
+		for lines.Scan() {
 			if errText.Len() < 2000 {
-				errText.WriteString(line + " ")
-			}
-			if !noticed && restricted(line) {
-				noticed = true
-				send(Batch{Notice: Restricted})
+				errText.WriteString(lines.Text() + " ")
 			}
 		}
 		// Keep draining so that the process cannot block on a full pipe.
 		_, _ = io.Copy(io.Discard, stderr)
+	}()
+	go func() {
+		defer side.Done()
+		switch limited, err := restricted(ctx, path); {
+		case ctx.Err() != nil:
+		case err != nil:
+			send(Batch{Notice: fmt.Sprintf("Cannot tell whether journal lines are hidden: %v", err)})
+		case limited:
+			send(Batch{Notice: Restricted})
+		}
 	}()
 
 	lines := make(chan model.Entry)
@@ -120,7 +121,7 @@ func (j Journalctl) Follow(ctx context.Context, q Query) (<-chan Batch, error) {
 	go func() {
 		defer close(out)
 		batch(ctx, lines, send)
-		warnings.Wait()
+		side.Wait()
 		err := cmd.Wait()
 		if ctx.Err() != nil {
 			return
@@ -136,10 +137,26 @@ func (j Journalctl) Follow(ctx context.Context, q Query) (<-chan Batch, error) {
 	return out, nil
 }
 
-// restricted recognises journalctl's two ways of saying access is limited.
-func restricted(line string) bool {
-	return strings.Contains(line, "not seeing messages from other users") ||
-		strings.Contains(line, "insufficient permissions")
+func command(ctx context.Context, path string, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, path, args...) //nolint:gosec // fixed flags, unit passed as one argument
+	// The access hint is recognised by its English text.
+	cmd.Env = append(os.Environ(), "LC_ALL=C.UTF-8")
+	cmd.WaitDelay = time.Second
+	return cmd
+}
+
+// restricted asks whether this user is shown only part of the journal. It needs
+// a call of its own: with --output=json journalctl prints no hint.
+func restricted(ctx context.Context, path string) (bool, error) {
+	var stderr strings.Builder
+	cmd := command(ctx, path, "--lines=0", "--no-pager")
+	cmd.Stderr = &stderr
+	err := cmd.Run()
+	text := stderr.String()
+	if strings.Contains(text, "not seeing messages from other users") || strings.Contains(text, "insufficient permissions") {
+		return true, nil
+	}
+	return false, err
 }
 
 // batch groups lines so that a busy journal does not flood the UI. It returns
