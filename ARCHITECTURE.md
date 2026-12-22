@@ -19,6 +19,7 @@ Terminal systemd manager for headless Linux servers. Conventions follow
 | `cmd/systemd-explorer` | flags (`--demo`, `--version`), wiring, signals |
 | `internal/model` | shared types, unit filter and order, text cleaning |
 | `internal/systemd` | `Manager` interface, D-Bus implementation, fake and demo data |
+| `internal/diff` | line diff for the override review |
 | `internal/journal` | `Reader` interface, `journalctl` follower, fake and demo data |
 | `internal/explain` | `Explainer` interface only |
 | `internal/ui` | vtui front end; with `cmd`, the only importer of vtui |
@@ -30,6 +31,13 @@ type Manager interface {
 	Units(ctx) ([]model.Unit, warnings []string, error)
 	Details(ctx, name) (model.Details, error)
 	Dependencies(ctx, name) (model.Dependencies, error) // direct neighbours
+}
+
+type Controller interface { // given to the UI only as root or with --demo
+	Do(ctx, model.Action, name) (note string, err error)
+	Override(ctx, name) (model.Override, error)
+	Verify(ctx, current model.Override, content) (model.Check, error)
+	SaveOverride(ctx, current model.Override, content) error
 }
 
 type Reader interface {
@@ -58,6 +66,16 @@ as a manual change. With no Explainer there is no menu item.
 | Journal access | `journalctl --lines=0`: JSON output prints no access hint |
 
 Process trees assume the unified cgroup hierarchy (cgroup v2).
+
+## Changing units
+
+- Read-only is structural: without root the UI holds no `Controller`.
+- `systemd.Plan` estimates the effect of an action from dependency properties.
+  `systemd.Critical` lists the units that need their name typed.
+- The only file written is `<unit>.d/override.conf`: checked name, atomic
+  rename, refused if it is a symlink or changed since it was read.
+- `Verify` runs `systemd-analyze verify` on a private copy, with and without the
+  new drop-in, and reports the difference, which drops unrelated noise.
 
 ## UI rules
 
