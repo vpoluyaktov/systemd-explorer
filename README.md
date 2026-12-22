@@ -1,19 +1,50 @@
 # systemd-explorer
 
-A terminal systemd manager for headless Linux servers, in the Turbo Vision style.
-A hobby project.
+[![CI](https://github.com/vpoluyaktov/systemd-explorer/actions/workflows/ci.yml/badge.svg)](https://github.com/vpoluyaktov/systemd-explorer/actions/workflows/ci.yml)
 
-- Unit list with state, enabled at boot and uptime; failed units in red and first
-- Details: CPU, memory and the process tree of a unit
-- Live journal with a priority filter and colors
-- Dependency tree: what a unit needs and what needs it
-- As root: start, stop, restart, reload, enable, disable, and a drop-in override
-  editor with validation and diff
-- Timers: last run, next run and result
-- Boot analysis: a chart of the units that took longest to start
-- Menu bar, F-keys, dialogs and mouse support; works over SSH
-- One static binary for linux/amd64 and linux/arm64
+**A service on your server has failed, and you want to know why and what else it touches.**
 
+systemd-explorer is a terminal systemd manager for headless Linux servers. It shows the
+state of every service, its journal and its dependencies on one screen, and tells you what
+an action will affect before you run it. A hobby project.
+
+- Turbo Vision style interface with menus, F-keys, dialogs and mouse support
+- Works over SSH, ships as one static binary (amd64, arm64)
+- Read-only as a regular user; managing units needs root
+
+![A failed backup service: listed first in red, with its details and the journal lines that explain it](docs/screenshots/failed-unit.png)
+
+*A failed unit: first in the list, with its result and the journal lines behind it.*
+
+## What it shows
+
+### What a unit needs, and what needs it
+
+![The dependency tree of a web server, expanded down to the network service](docs/screenshots/dependencies.png)
+
+### What an action will affect
+
+Every action says which other units it is expected to change. SSH and networking units get
+a warning, and you have to type their name.
+
+![A confirmation to restart the SSH server, warning that it involves remote access](docs/screenshots/impact.png)
+
+### An override, checked before it is saved
+
+The editor writes a drop-in file, never the unit file. You see the diff and the validation
+result first.
+
+![The review of a drop-in override: the added lines, the validation result and what happens after saving](docs/screenshots/override.png)
+
+### Timers
+
+![Timers with their last run, next run and result, failed ones first](docs/screenshots/timers.png)
+
+### What made the boot slow
+
+![A bar chart of the units that took longest to start](docs/screenshots/boot.png)
+
+<sub>The screenshots use the made-up data of `--demo`.</sub>
 
 ## Build
 
@@ -127,7 +158,7 @@ installed are left out. The list reloads every 6 seconds and the details every 2
 go test ./...
 go vet ./...
 golangci-lint run ./...                            # v2.15.0 or newer
-SYSTEMD_EXPLORER_LIVE=1 go test ./internal/journal # read-only, real journal
+SYSTEMD_EXPLORER_LIVE=1 go test -v -run Live ./... # read-only, this machine
 ```
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the layout and
