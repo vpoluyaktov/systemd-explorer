@@ -9,10 +9,11 @@ A hobby project.
 - Dependency tree: what a unit needs and what needs it
 - As root: start, stop, restart, reload, enable, disable, and a drop-in override
   editor with validation and diff
+- Timers: last run, next run and result
+- Boot analysis: a chart of the units that took longest to start
 - Menu bar, F-keys, dialogs and mouse support; works over SSH
 - One static binary for linux/amd64 and linux/arm64
 
-Timers and boot analysis are planned (Phase 3).
 
 ## Build
 
@@ -47,6 +48,8 @@ The second row of the screen always shows the mode.
 | F5 | Reload |
 | F6 | Details or dependencies |
 | F7, Enter in the list | Actions on the selected unit (also the Unit menu) |
+| t | Timers |
+| b | Boot analysis |
 | F8 | Journal priority (default: info and worse) |
 | F9 | Menu |
 | F10, Ctrl+C | Quit (inside a dialog, F10 only closes it) |
@@ -76,6 +79,21 @@ Saving reloads systemd but does not restart the unit. Removing every setting
 removes the file. Text you did not save is kept until you quit.
 
 In dialogs, Tab moves between buttons and Alt+letter presses one.
+
+## Timers and boot analysis
+
+Both work without root and are also in the View menu. In either one, `Show unit`
+(or Enter) selects the unit behind the row.
+
+**Timers** lists loaded timers, failed ones first, then by next run. Result and
+exit code belong to the latest run of the unit the timer starts, however it was
+started.
+
+**Boot analysis** shows up to 100 units, slowest first. It uses the timestamps
+behind `systemd-analyze blame`, but leaves out units that were started or
+restarted after boot had finished, because their boot time is gone. `blame` can
+report weeks for such a unit. Units start in parallel, so times do not add up.
+In a container only userspace time is shown.
 
 ## What is listed
 

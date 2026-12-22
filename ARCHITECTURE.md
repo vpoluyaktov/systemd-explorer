@@ -33,6 +33,10 @@ type Manager interface {
 	Dependencies(ctx, name) (model.Dependencies, error) // direct neighbours
 }
 
+// Manager also has:
+//   Timers(ctx) ([]model.Timer, warnings, error)
+//   Boot(ctx) (model.Boot, error)
+
 type Controller interface { // given to the UI only as root or with --demo
 	Do(ctx, model.Action, name) (note string, err error)
 	Override(ctx, name) (model.Override, error)
@@ -76,6 +80,13 @@ Process trees assume the unified cgroup hierarchy (cgroup v2).
   rename, refused if it is a symlink or changed since it was read.
 - `Verify` runs `systemd-analyze verify` on a private copy, with and without the
   new drop-in, and reports the difference, which drops unrelated noise.
+
+## Timers and boot times
+
+Read on demand, when their dialog opens. A monotonic timer's next run is
+converted to wall time with `CLOCK_MONOTONIC`. Boot times come from unit
+timestamps over D-Bus, not from parsing `systemd-analyze`; anything that starts
+or becomes active after `FinishTimestamp` is not a boot time and is dropped.
 
 ## UI rules
 
