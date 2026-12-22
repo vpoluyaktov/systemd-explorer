@@ -69,7 +69,7 @@ installed are left out. The list reloads every 6 seconds and the details every 2
 
 ## Limits
 
-- Not run as root, on arm64, on a systemd older or newer than 255, or over a real
+- Not run on arm64, on a systemd older or newer than 255, or over a real
   SSH session other than through tmux.
 - The first read of a large journal can take several seconds.
 - CPU percentage needs two samples, so it appears after about 2 seconds. Over
