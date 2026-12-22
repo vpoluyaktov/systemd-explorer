@@ -46,7 +46,22 @@ result first.
 
 <sub>The screenshots use the made-up data of `--demo`.</sub>
 
-## Build
+## Install
+
+Download the binary for your machine from the
+[latest release](https://github.com/vpoluyaktov/systemd-explorer/releases/latest). For 64-bit
+Intel or AMD:
+
+```
+curl -LO https://github.com/vpoluyaktov/systemd-explorer/releases/latest/download/systemd-explorer_linux_amd64.tar.gz
+tar -xzf systemd-explorer_linux_amd64.tar.gz systemd-explorer
+sudo ./systemd-explorer
+```
+
+Leave out `sudo` to look without being able to change anything. For 64-bit ARM, replace
+`amd64` with `arm64`. Each release includes `SHA256SUMS`.
+
+## Build from source
 
 Go 1.26.6 or newer (older Go downloads it automatically):
 
