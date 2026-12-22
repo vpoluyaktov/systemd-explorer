@@ -1,5 +1,7 @@
 # systemd-explorer
 
+[![CI](https://github.com/vpoluyaktov/systemd-explorer/actions/workflows/ci.yml/badge.svg)](https://github.com/vpoluyaktov/systemd-explorer/actions/workflows/ci.yml)
+
 **A service on your server has failed, and you want to know why and what else it touches.**
 
 systemd-explorer is a terminal systemd manager for headless Linux servers. It shows the
