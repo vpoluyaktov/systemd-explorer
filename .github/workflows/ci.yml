@@ -47,7 +47,7 @@ jobs:
       - name: Package
         run: |
           name="systemd-explorer_linux_$GOARCH"
-          tar -czf "$name.tar.gz" -C dist systemd-explorer -C .. README.md THIRD_PARTY_NOTICES.md
+          tar -czf "$name.tar.gz" -C dist systemd-explorer -C .. LICENSE README.md THIRD_PARTY_NOTICES.md
       - uses: actions/upload-artifact@v4
         with:
           name: systemd-explorer-${{ matrix.goarch }}

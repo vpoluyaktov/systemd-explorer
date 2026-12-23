@@ -178,3 +178,8 @@ SYSTEMD_EXPLORER_LIVE=1 go test -v -run Live ./... # read-only, this machine
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the layout and
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for licences.
+
+## License
+
+[MIT](LICENSE). Compiled-in libraries keep their own licenses; see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
